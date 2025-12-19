@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Epstein Files - OCR Browser</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+            color: #333;
+        }
+        h1 {
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+        }
+        .search-box {
+            width: 100%;
+            padding: 12px;
+            font-size: 16px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 20px;
+        }
+        .stats {
+            background: #fff;
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .file-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 10px;
+        }
+        .file-item {
+            background: #fff;
+            padding: 15px;
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+        .file-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .file-item h3 {
+            margin: 0 0 5px 0;
+            font-size: 14px;
+            font-family: monospace;
+        }
+        .file-item .preview {
+            font-size: 12px;
+            color: #666;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            display: -webkit-box;
+            -webkit-line-clamp: 3;
+            -webkit-box-orient: vertical;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            z-index: 1000;
+        }
+        .modal-content {
+            background: #fff;
+            max-width: 900px;
+            max-height: 90vh;
+            margin: 5vh auto;
+            padding: 30px;
+            border-radius: 8px;
+            overflow-y: auto;
+        }
+        .modal-close {
+            float: right;
+            font-size: 28px;
+            cursor: pointer;
+            color: #666;
+        }
+        .modal-close:hover {
+            color: #000;
+        }
+        .hidden {
+            display: none !important;
+        }
+        #loading {
+            text-align: center;
+            padding: 40px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Epstein Files - OCR Browser</h1>
+
+    <div class="stats" id="stats">Loading...</div>
+
+    <input type="text" class="search-box" id="search" placeholder="Search documents...">
+
+    <div id="loading">Loading documents...</div>
+    <div class="file-list" id="file-list"></div>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <span class="modal-close" id="modal-close">&times;</span>
+            <div id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        let documents = [];
+
+        async function init() {
+            try {
+                const response = await fetch('files.json');
+                documents = await response.json();
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('stats').textContent =
+                    `${documents.length} documents available`;
+                renderList(documents);
+            } catch (e) {
+                document.getElementById('loading').textContent =
+                    'Error loading documents. Make sure files.json exists.';
+            }
+        }
+
+        function renderList(docs) {
+            const list = document.getElementById('file-list');
+            list.innerHTML = docs.map((doc, i) => `
+                <div class="file-item" data-index="${i}">
+                    <h3>${doc.name}</h3>
+                    <div class="preview">${escapeHtml(doc.preview || '')}</div>
+                </div>
+            `).join('');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        document.getElementById('search').addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase();
+            const filtered = documents.filter(doc =>
+                doc.name.toLowerCase().includes(query) ||
+                (doc.content && doc.content.toLowerCase().includes(query))
+            );
+            renderList(filtered);
+        });
+
+        document.getElementById('file-list').addEventListener('click', async (e) => {
+            const item = e.target.closest('.file-item');
+            if (!item) return;
+
+            const index = parseInt(item.dataset.index);
+            const doc = documents[index];
+
+            document.getElementById('modal-body').innerHTML = `
+                <h2>${doc.name}</h2>
+                <pre style="white-space: pre-wrap; font-family: inherit;">${escapeHtml(doc.content || 'No content available')}</pre>
+            `;
+            document.getElementById('modal').style.display = 'block';
+        });
+
+        document.getElementById('modal-close').addEventListener('click', () => {
+            document.getElementById('modal').style.display = 'none';
+        });
+
+        document.getElementById('modal').addEventListener('click', (e) => {
+            if (e.target.id === 'modal') {
+                document.getElementById('modal').style.display = 'none';
+            }
+        });
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Ignore the raw PDFs and PNGs (too large for git)
+VOL*/
+png_export/
+output/
+.DS_Store
